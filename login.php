@@ -23,6 +23,94 @@ function crearTokenCsrfLogin()
     return bin2hex($bytes);
 }
 
+function verificarContrasenaLogin($contrasena, $hashAlmacenado, &$esLegado)
+{
+    $esLegado = false;
+    $hashAlmacenado = trim((string)$hashAlmacenado);
+
+    if (password_verify($contrasena, $hashAlmacenado)) {
+        return true;
+    }
+
+    $hashBinario = base64_decode($hashAlmacenado, true);
+    if (
+        $hashBinario !== false
+        && strlen($hashBinario) === 16
+        && hash_equals($hashAlmacenado, base64_encode(md5($contrasena, true)))
+    ) {
+        $esLegado = true;
+        return true;
+    }
+
+    return false;
+}
+
+function actualizarHashLegadoLogin($conn, $codigoUsuario, $hashAnterior, $contrasena)
+{
+    $nuevoHash = password_hash($contrasena, PASSWORD_DEFAULT);
+    if ($nuevoHash === false || !sqlsrv_begin_transaction($conn)) {
+        error_log('No se pudo iniciar la migracion del hash de contraseña heredado.');
+        return false;
+    }
+
+    $sql = 'UPDATE [dbo].[usuarios]
+            SET [Clave_Usuario] = ?
+            WHERE [Codigo_Usuario] = ? AND [Clave_Usuario] = ? AND [estado_usuario] = ?';
+    $sentencia = sqlsrv_query(
+        $conn,
+        $sql,
+        array($nuevoHash, $codigoUsuario, $hashAnterior, 'Activo')
+    );
+
+    if ($sentencia === false) {
+        sqlsrv_rollback($conn);
+        error_log(print_r(sqlsrv_errors(), true));
+        return false;
+    }
+
+    $filas = sqlsrv_rows_affected($sentencia);
+    sqlsrv_free_stmt($sentencia);
+
+    if ($filas !== 1) {
+        sqlsrv_rollback($conn);
+        error_log('No se actualizo exactamente una cuenta durante la migracion del hash.');
+        return false;
+    }
+
+    $sql = 'SELECT TOP 1 [Clave_Usuario]
+            FROM [dbo].[usuarios]
+            WHERE [Codigo_Usuario] = ? AND [estado_usuario] = ?';
+    $verificacion = sqlsrv_query($conn, $sql, array($codigoUsuario, 'Activo'));
+
+    if ($verificacion === false) {
+        sqlsrv_rollback($conn);
+        error_log(print_r(sqlsrv_errors(), true));
+        return false;
+    }
+
+    $usuario = sqlsrv_fetch_array($verificacion, SQLSRV_FETCH_ASSOC);
+    sqlsrv_free_stmt($verificacion);
+
+    if (
+        !is_array($usuario)
+        || !isset($usuario['Clave_Usuario'])
+        || !is_string($usuario['Clave_Usuario'])
+        || !password_verify($contrasena, trim($usuario['Clave_Usuario']))
+    ) {
+        sqlsrv_rollback($conn);
+        error_log('El hash migrado no valida; compruebe el tamaño de Clave_Usuario.');
+        return false;
+    }
+
+    if (!sqlsrv_commit($conn)) {
+        sqlsrv_rollback($conn);
+        error_log(print_r(sqlsrv_errors(), true));
+        return false;
+    }
+
+    return true;
+}
+
 if (isset($_SESSION['autenticado']) && $_SESSION['autenticado'] === true) {
     header('Location: index.php');
     exit;
@@ -75,26 +163,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === null) {
                     && is_string($usuario['Clave_Usuario'])
                     && isset($usuario['estado_usuario'])
                     && trim((string)$usuario['estado_usuario']) === 'Activo'
-                    && password_verify($contrasena, trim($usuario['Clave_Usuario']))
                 ) {
-                    try {
-                        $nuevoTokenCsrf = crearTokenCsrfLogin();
-                    } catch (Exception $e) {
-                        error_log($e->getMessage());
-                        $error = 'No se pudo completar el inicio de sesión de forma segura.';
-                    }
+                    $hashAlmacenado = trim($usuario['Clave_Usuario']);
+                    $esHashLegado = false;
 
-                    if ($error === null) {
-                        session_regenerate_id(true);
-                        $_SESSION['autenticado'] = true;
-                        $_SESSION['codigo_usuario'] = $usuario['Codigo_Usuario'];
-                        $_SESSION['nombre_usuario'] = isset($usuario['Nombre_Apellido'])
-                            ? (string)$usuario['Nombre_Apellido']
-                            : '';
-                        $_SESSION['csrf'] = $nuevoTokenCsrf;
-                        sqlsrv_free_stmt($sentencia);
-                        header('Location: index.php');
-                        exit;
+                    if (verificarContrasenaLogin($contrasena, $hashAlmacenado, $esHashLegado)) {
+                        if ($esHashLegado) {
+                            actualizarHashLegadoLogin(
+                                $conn,
+                                $usuario['Codigo_Usuario'],
+                                $hashAlmacenado,
+                                $contrasena
+                            );
+                        }
+
+                        try {
+                            $nuevoTokenCsrf = crearTokenCsrfLogin();
+                        } catch (Exception $e) {
+                            error_log($e->getMessage());
+                            $error = 'No se pudo completar el inicio de sesión de forma segura.';
+                        }
+
+                        if ($error === null) {
+                            session_regenerate_id(true);
+                            $_SESSION['autenticado'] = true;
+                            $_SESSION['codigo_usuario'] = $usuario['Codigo_Usuario'];
+                            $_SESSION['nombre_usuario'] = isset($usuario['Nombre_Apellido'])
+                                ? (string)$usuario['Nombre_Apellido']
+                                : '';
+                            $_SESSION['csrf'] = $nuevoTokenCsrf;
+                            sqlsrv_free_stmt($sentencia);
+                            header('Location: index.php');
+                            exit;
+                        }
+                    } else {
+                        $error = 'Usuario o contraseña incorrectos.';
                     }
                 } else {
                     $error = 'Usuario o contraseña incorrectos.';

@@ -30,7 +30,7 @@ La aplicación las lee en `conexion.php` y abre la conexión usando la extensió
 
 `login.php` autentica contra `dbo.usuarios` usando `Codigo_Usuario` como usuario y `Clave_Usuario` como hash de contraseña. Solo permite el acceso a cuentas cuyo `estado_usuario` sea `Activo`; las páginas del sistema verifican la sesión antes de ejecutarse.
 
-Guarda las contraseñas con `password_hash()` en `Clave_Usuario`; el inicio de sesión las valida con `password_verify()`. No almacenes contraseñas en texto plano.
+Las cuentas nuevas y restablecidas usan `password_hash()` en `Clave_Usuario`, validado con `password_verify()`. Para compatibilidad, el inicio de sesión también reconoce los hashes antiguos MD5 binarios codificados en Base64 (16 bytes) y los migra a `password_hash()` tras una autenticación correcta. No almacenes contraseñas en texto plano. La columna `dbo.usuarios.Clave_Usuario` debe admitir al menos 60 caracteres para hashes bcrypt; si no, el inicio de sesión seguirá aceptando temporalmente el hash antiguo y registrará el fallo de migración en el log del servidor.
 
 Para restablecer una cuenta existente desde la consola del servidor, ejecuta:
 
