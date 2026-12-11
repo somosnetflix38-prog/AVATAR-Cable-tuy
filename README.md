@@ -32,6 +32,14 @@ La aplicación las lee en `conexion.php` y abre la conexión usando la extensió
 
 Guarda las contraseñas con `password_hash()` en `Clave_Usuario`; el inicio de sesión las valida con `password_verify()`. No almacenes contraseñas en texto plano.
 
+Para restablecer una cuenta existente desde la consola del servidor, ejecuta:
+
+```text
+php restablecer_password.php CODIGO_USUARIO
+```
+
+El programa solicita la nueva contraseña dos veces sin mostrarla ni recibirla como argumento de línea de comandos, activa la cuenta y guarda el hash generado en `dbo.usuarios.Clave_Usuario`. Debe ejecutarse con PHP desde el servidor y no desde un navegador.
+
 ## Archivos
 
 - `clientes.php`: muestra el listado de clientes de `dbo.clientes` y permite filtrar por texto y por estado activo/inactivo.
