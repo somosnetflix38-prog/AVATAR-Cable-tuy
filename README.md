@@ -38,7 +38,7 @@ Para restablecer una cuenta existente desde la consola del servidor, ejecuta:
 php restablecer_password.php CODIGO_USUARIO
 ```
 
-El programa solicita la nueva contraseña dos veces sin mostrarla ni recibirla como argumento de línea de comandos, activa la cuenta y guarda el hash generado en `dbo.usuarios.Clave_Usuario`. Debe ejecutarse con PHP desde el servidor y no desde un navegador.
+El programa solicita la nueva contraseña dos veces sin mostrarla ni recibirla como argumento de línea de comandos. Verifica el hash que quedó guardado y solo confirma la operación si `password_verify()` lo valida; si la columna trunca el hash, revierte la transacción y lo informa. Debe ejecutarse con PHP desde el servidor y no desde un navegador. La columna `dbo.usuarios.Clave_Usuario` debe admitir al menos 60 caracteres para hashes bcrypt.
 
 ## Archivos
 
