@@ -26,6 +26,12 @@ Define estas variables en el entorno del proceso de Apache; no guardes contrase�
 
 La aplicación las lee en `conexion.php` y abre la conexión usando la extensión `sqlsrv`.
 
+## Acceso al sistema
+
+`login.php` autentica contra `dbo.usuarios` usando `Codigo_Usuario` como usuario y `Clave_Usuario` como hash de contraseña. Solo permite el acceso a cuentas cuyo `estado_usuario` sea `Activo`; las páginas del sistema verifican la sesión antes de ejecutarse.
+
+Guarda las contraseñas con `password_hash()` en `Clave_Usuario`; el inicio de sesión las valida con `password_verify()`. No almacenes contraseñas en texto plano.
+
 ## Archivos
 
 - `clientes.php`: muestra el listado de clientes de `dbo.clientes` y permite filtrar por texto y por estado activo/inactivo.

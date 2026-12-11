@@ -1,6 +1,7 @@
 <?php
 /* Compatible con PHP 5.6.30. */
 session_start();
+require_once __DIR__ . '/auth.php';
 
 function crearTokenCsrf()
 {

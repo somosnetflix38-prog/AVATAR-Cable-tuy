@@ -5,6 +5,7 @@ if ($zonaHoraria === false || $zonaHoraria === '') {
     $zonaHoraria = 'America/Caracas';
 }
 date_default_timezone_set($zonaHoraria);
+require_once __DIR__ . '/auth.php';
 
 function escaparCierre($valor)
 {

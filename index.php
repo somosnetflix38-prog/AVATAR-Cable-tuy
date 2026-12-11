@@ -7,6 +7,7 @@ if ($zonaHoraria === false || $zonaHoraria === '') {
 date_default_timezone_set($zonaHoraria);
 
 session_start();
+require_once __DIR__ . '/auth.php';
 
 function crearTokenCsrf()
 {
